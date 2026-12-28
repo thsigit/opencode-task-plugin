@@ -153,9 +153,9 @@ export default Plugin.define({
                 name: "task_close",
                 description: "Verify tasks (orphans, collisions, ready-to-archive, stale), then archive all completed tasks " +
                     "(every checkbox in ## To Do is - [x]) by moving them from active/ to archive/ as " +
-                    "TASK-<name>_YYYY-MM-DD[-N].md (collision-safe), then rebuild session-index.json, " +
-                    "write the raw session report to sessions/YYYY-MM-DD-<slug>.md and append a session-end " +
-                    "note to session-handoff.md. Use when the user says 'close task' or 'task done'.",
+                    "TASK-<name>_YYYY-MM-DD[-N].md (collision-safe), then rebuild session-index.json and " +
+                    "write the raw session report to sessions/YYYY-MM-DD-<slug>.md. " +
+                    "Use when the user says 'close task' or 'task done'.",
                 input: { type: "object", properties: {}, additionalProperties: false },
                 async execute() {
                     const verifyResult = verify();
@@ -177,8 +177,8 @@ export default Plugin.define({
                 name: "session_close",
                 description: "Safely close a session: run verify first, abort on orphans/collisions, then archive all " +
                     "completed tasks, rebuild the index, and write a raw session report to " +
-                    "sessions/YYYY-MM-DD-<slug>.md (from checked To Do items and each task's verbatim ## Notes), " +
-                    "plus a session-end note and report pointer in session-handoff.md. Optional title names the file.",
+                    "sessions/YYYY-MM-DD-<slug>.md (from checked To Do items and each task's verbatim ## Notes). " +
+                    "Optional title names the file.",
                 input: {
                     type: "object",
                     properties: {

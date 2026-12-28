@@ -350,17 +350,6 @@ export function rebuildIndex() {
     writeIndex(tasks);
     return tasks;
 }
-// ── Handoff prose append (session is done) ───────────────────────────────
-function appendHandoff(block) {
-    try {
-        const prev = fs.existsSync(HANDOFF) ? fs.readFileSync(HANDOFF, "utf-8") : "";
-        const sep = prev.length > 0 && !prev.endsWith("\n") ? "\n\n" : prev.length > 0 ? "\n" : "";
-        fs.writeFileSync(HANDOFF, prev + sep + block, "utf-8");
-    }
-    catch (e) {
-        console.error(`WARN: could not append to handoff: ${e.message}`);
-    }
-}
 function readDiary(since) {
     try {
         const content = fs.readFileSync(DIARY, "utf-8");
@@ -563,7 +552,6 @@ export function sessionDiary(opts = {}) {
     const report = renderDiaryReport(all, date, opts.title);
     const file = uniqueFile(SESSIONS, `${date}-diary-${opts.title ? slugify(opts.title) : "session"}`);
     fs.writeFileSync(path.join(SESSIONS, file), report, "utf-8");
-    appendHandoff(`## Session diary (${date})\n- Diary report: sessions/${file}\n- Entries: ${all.length}\n`);
     return `Session diary written: sessions/${file} (${all.length} entries)`;
 }
 // ── Archive / Move Logic ─────────────────────────────────────────────────
@@ -657,12 +645,8 @@ export function sessionDone(opts = {}) {
     catch (e) {
         console.error(`WARN: could not write session report: ${e.message}`);
     }
-    // Append a short session-end note to the handoff prose.
-    const stamp = todayISO();
-    appendHandoff(`## Session archived (${stamp})\n\n` +
-        `- Archived ${archived.length} task(s)${archived.length ? ": " + archived.map((a) => a.dest).join(", ") : ""}.\n` +
-        `- Remaining ${kept.length} active task(s).\n` +
-        (reportPath ? `- Session report: ${reportPath}.\n` : ""));
+    // session-handoff.md is curated prose; never auto-append close stubs here
+    // (sessions/*.md is the machine-written close record).
     if (reportPath) {
         lines.push(`\nSession report: ${reportPath}`);
     }
@@ -763,9 +747,9 @@ export function verify() {
 }
 // ── Tasks List Logic ─────────────────────────────────────────────────────
 /**
- * Summarise the head of session-handoff.md for the `tasks` tool.
- * Prints a bounded excerpt (title, recent headings, path pointer).
- * The agent reads the full file separately when needed.
+ * Summarise session-handoff.md for the `tasks` / `task_list` tools.
+ * Prints a bounded excerpt (date, recent section headings, path pointer).
+ * Does NOT instruct the agent to read the full file; that is on demand.
  */
 function handoffSummary() {
     if (!fs.existsSync(HANDOFF))
@@ -794,7 +778,7 @@ function handoffSummary() {
     if (text.trim().length === 0)
         return null;
     const out = [
-        "## Session Handoff — AGENT ACTION REQUIRED: read the handoff file (path below) before you present the task list",
+        "## Session Handoff (excerpt)",
     ];
     // A `**Date:**` line is the strongest signal of recency; fall back to the
     // document's own mtime, and never to nothing.
@@ -820,14 +804,11 @@ function handoffSummary() {
         // Content exists but no heading matched even the fallback. Say so with a
         // size, so the reader knows there is something to go read.
         out.push("");
-        out.push(`(no section headings found in ${bytes} bytes — read the file directly)`);
+        out.push(`(no section headings found in ${bytes} bytes)`);
     }
     out.push("");
-    out.push(`Full narrative: ${HANDOFF}\n` +
-        `AGENT INSTRUCTION (not for the user): before outputting the task list below, ` +
-        `use the read tool on that path and act on what it says. It records what the ` +
-        `last session established, including corrections to earlier claims. Relaying ` +
-        `this pointer to the user instead of reading the file does not comply.`);
+    out.push(`Full handoff: ${HANDOFF}\n` +
+        "Read the full file only if you need details beyond this excerpt.");
     return out.join("\n");
 }
 /** De-duplicate heading titles while preserving first-seen order. */
@@ -853,9 +834,8 @@ function latestSessionFile() {
     }
 }
 /**
- * Bounded excerpt of the most recent session report. Same intent as the
- * handoff excerpt: the next session has to SEE that the record exists, or
- * reports accrete unread.
+ * Bounded summary of the most recent session report (path, title, sections).
+ * The agent reads the full report only if it needs the closed-task notes.
  */
 function sessionSummary() {
     const filePath = latestSessionFile();
@@ -874,14 +854,13 @@ function sessionSummary() {
         .filter((l) => /^##\s+\S/.test(l))
         .map((l) => l.replace(/^##\s+/, "").trim());
     const out = [
-        "## Latest Session Report — AGENT ACTION REQUIRED: read the report file before acting",
+        "## Latest Session Report",
         `- file: ${filePath}`,
         `- title: ${title || "(untitled)"}`,
     ];
     if (sections.length > 0)
         out.push(`- sections: ${sections.slice(0, 6).join(", ")}`);
-    out.push("Read it with the read tool. It is the raw record of the last closed session: " +
-        "closed tasks, verbatim notes, open work and verify output.");
+    out.push("Read the file only if you need details from that closed session beyond the task index.");
     return out.join("\n");
 }
 export function listTasks() {
